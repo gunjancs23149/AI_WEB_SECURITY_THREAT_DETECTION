@@ -1,0 +1,8 @@
+flask
+tensorflow
+scikit-learn
+pandas
+numpy
+Flask-SQLAlchemy
+PyMuPDF
+python-docx

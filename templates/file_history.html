@@ -1,0 +1,376 @@
+{% extends "base.html" %}
+{% block page_title %}Scan Reports &amp; History{% endblock %}
+{% block title %}File Threat Scan History{% endblock %}
+{% block subtitle %}Forensic archives of past static file scans, threat verdicts, and cryptographic proofs{% endblock %}
+
+{% block content %}
+<div class="scanner-container">
+
+  <!-- Summary Stats Row -->
+  <div class="stats-row" id="historyStatsRow">
+    <div class="stat-card glass-card">
+      <div class="stat-label">Total Files Scanned</div>
+      <div class="stat-value stat-primary" id="statFilesTotal">0</div>
+    </div>
+    <div class="stat-card glass-card">
+      <div class="stat-label">Dangerous Files</div>
+      <div class="stat-value stat-danger" id="statFilesDangerous">0</div>
+    </div>
+    <div class="stat-card glass-card">
+      <div class="stat-label">Suspicious Files</div>
+      <div class="stat-value" style="color: var(--warn);" id="statFilesSuspicious">0</div>
+    </div>
+    <div class="stat-card glass-card">
+      <div class="stat-label">Clean / Safe Files</div>
+      <div class="stat-value stat-safe" id="statFilesSafe">0</div>
+    </div>
+  </div>
+
+  <!-- History Table Card -->
+  <div class="glass-card logs-card">
+    <div class="history-toolbar">
+      <div class="filter-tabs">
+        <button class="tab-btn active" data-filter="all">All Files</button>
+        <button class="tab-btn" data-filter="Dangerous">Dangerous</button>
+        <button class="tab-btn" data-filter="Suspicious">Suspicious</button>
+        <button class="tab-btn" data-filter="Safe">Safe</button>
+      </div>
+
+      <div class="search-input-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="historySearch" placeholder="Search by file name or SHA-256...">
+      </div>
+
+      <a href="/file-scanner" class="btn-primary" style="width: auto; margin-top: 0; padding: 8px 18px; font-size: 0.88rem;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span>Scan New File</span>
+      </a>
+    </div>
+
+    <div class="table-wrap">
+      <table class="logs-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Scan Timestamp</th>
+            <th>File Name</th>
+            <th>Size</th>
+            <th>Verdict</th>
+            <th>Score</th>
+            <th>Severity</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="historyTableBody">
+          <tr><td colspan="8" class="center-cell">Loading scan history...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- Detailed Report View Modal -->
+<div class="modal-backdrop hidden" id="reportModal">
+  <div class="modal-card" id="modalCard">
+    <button class="modal-close-btn" id="modalCloseBtn" aria-label="Close modal">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+
+    <div id="modalContent">
+      <!-- Injected dynamically -->
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let allLogs = [];
+  let currentFilter = 'all';
+
+  const historyTableBody = document.getElementById('historyTableBody');
+  const historySearch = document.getElementById('historySearch');
+  const reportModal = document.getElementById('reportModal');
+  const modalCloseBtn = document.getElementById('modalCloseBtn');
+  const modalContent = document.getElementById('modalContent');
+
+  // Filter Tabs
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.dataset.filter;
+      renderTable();
+    });
+  });
+
+  // Search Input
+  historySearch.addEventListener('input', () => {
+    renderTable();
+  });
+
+  // Fetch History & Stats
+  async function loadHistory() {
+    try {
+      const [logsRes, statsRes] = await Promise.all([
+        fetch('/api/file/logs?limit=200'),
+        fetch('/api/file/stats')
+      ]);
+
+      allLogs = await logsRes.json();
+      const stats = await statsRes.json();
+
+      document.getElementById('statFilesTotal').textContent = stats.total || 0;
+      document.getElementById('statFilesDangerous').textContent = stats.dangerous || 0;
+      document.getElementById('statFilesSuspicious').textContent = stats.suspicious || 0;
+      document.getElementById('statFilesSafe').textContent = stats.safe || 0;
+
+      renderTable();
+    } catch (e) {
+      historyTableBody.innerHTML = '<tr><td colspan="8" class="center-cell" style="color:var(--danger)">Failed to load scan history.</td></tr>';
+    }
+  }
+
+  function renderTable() {
+    const searchVal = historySearch.value.trim().toLowerCase();
+
+    const filtered = allLogs.filter(log => {
+      const matchesFilter = (currentFilter === 'all') || (log.verdict.toLowerCase() === currentFilter.toLowerCase());
+      const matchesSearch = !searchVal || 
+        log.filename.toLowerCase().includes(searchVal) ||
+        (log.sha256 && log.sha256.toLowerCase().includes(searchVal)) ||
+        (log.verdict && log.verdict.toLowerCase().includes(searchVal));
+      return matchesFilter && matchesSearch;
+    });
+
+    historyTableBody.innerHTML = '';
+    if (filtered.length === 0) {
+      historyTableBody.innerHTML = '<tr><td colspan="8" class="center-cell">No file scan records matching the selected criteria.</td></tr>';
+      return;
+    }
+
+    filtered.forEach(log => {
+      const tr = document.createElement('tr');
+      const vClass = (log.verdict || 'safe').toLowerCase();
+      const sClass = (log.severity || 'low').toLowerCase();
+
+      tr.innerHTML = `
+        <td class="cell-id">#${log.id}</td>
+        <td class="cell-time">${log.timestamp}</td>
+        <td class="cell-input" style="max-width: 200px;" title="${escapeHtml(log.filename)}">
+          <strong>${escapeHtml(log.filename)}</strong>
+        </td>
+        <td style="font-family: var(--mono); font-size: 0.82rem;">${log.file_size_formatted || formatBytes(log.file_size)}</td>
+        <td><span class="verdict-pill ${vClass}" style="padding: 3px 10px; font-size: 0.78rem;">${log.verdict}</span></td>
+        <td style="font-family: var(--mono); font-weight: 700;">${log.threat_score}/100</td>
+        <td><span class="severity-pill ${sClass}">${log.severity}</span></td>
+        <td>
+          <div class="table-actions">
+            <button class="table-btn-icon" title="View Full Report" onclick="viewLogModal(${log.id})">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+            <a class="table-btn-icon" title="Download JSON" href="/api/file/report/${log.id}/json">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 15 21 19 3 19 3 15"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </a>
+            <button class="table-btn-icon danger-hover" title="Delete Record" onclick="deleteLog(${log.id})">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+          </div>
+        </td>
+      `;
+      historyTableBody.appendChild(tr);
+    });
+  }
+
+  // View Log Modal
+  async function viewLogModal(id) {
+    try {
+      const res = await fetch(`/api/file/report/${id}`);
+      const log = await res.json();
+
+      const vClass = (log.verdict || 'safe').toLowerCase();
+      const sClass = (log.severity || 'low').toLowerCase();
+
+      modalContent.innerHTML = `
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 16px;">
+          <div>
+            <h2 style="font-size: 1.3rem; font-weight: 800; display: flex; align-items: center; gap: 10px;">
+              <span>${escapeHtml(log.filename)}</span>
+            </h2>
+            <div style="font-size: 0.8rem; color: var(--text-dim); margin-top: 4px;">Scanned on ${log.timestamp} &bull; ID #${log.id}</div>
+          </div>
+          <span class="verdict-pill ${vClass}">${log.verdict}</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+          <div class="meta-item"><span class="meta-label">Threat Score</span><span class="meta-value" style="font-weight: 800; font-size: 1rem;">${log.threat_score}/100</span></div>
+          <div class="meta-item"><span class="meta-label">Severity Level</span><span class="meta-value"><span class="severity-pill ${sClass}">${log.severity}</span></span></div>
+          <div class="meta-item"><span class="meta-label">File Size</span><span class="meta-value">${log.file_size_formatted || formatBytes(log.file_size)}</span></div>
+          <div class="meta-item"><span class="meta-label">MIME Type</span><span class="meta-value">${log.mime_type}</span></div>
+          <div class="meta-item"><span class="meta-label">Shannon Entropy</span><span class="meta-value">${log.entropy} / 8.0</span></div>
+          <div class="meta-item"><span class="meta-label">Header Signature</span><span class="meta-value">${log.detected_type}</span></div>
+          <div class="meta-item" style="grid-column: span 2;"><span class="meta-label">SHA-256 Hash</span><span class="meta-value">${log.sha256}</span></div>
+        </div>
+
+        <div class="recommendation-box">
+          <strong>Security Explanation &amp; Recommendation</strong>
+          <p style="margin-bottom: 6px;">${escapeHtml(log.explanation)}</p>
+          <p style="color: var(--text-muted); font-size: 0.84rem;"><strong>Recommended Action:</strong> ${escapeHtml(log.recommendation)}</p>
+        </div>
+
+        <div>
+          <h3 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 10px;">Detected Threat Indicators (${log.threat_count || (log.threats ? log.threats.length : 0)})</h3>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            ${(!log.threats || log.threats.length === 0) 
+              ? '<div class="no-threats-msg">✔ Clean File: Zero malicious artifacts identified.</div>'
+              : log.threats.map(t => `
+                  <div class="threat-item" style="padding: 10px 14px;">
+                    <span class="severity-pill ${(t.severity || 'low').toLowerCase()}">${t.severity}</span>
+                    <div style="flex:1">
+                      <div style="font-weight: 600; font-size: 0.88rem;">${escapeHtml(t.title)}</div>
+                      <div style="font-size: 0.82rem; color: var(--text-muted);">${escapeHtml(t.description)}</div>
+                    </div>
+                  </div>
+                `).join('')
+            }
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 12px; border-top: 1px solid var(--border); padding-top: 16px; margin-top: 8px;">
+          <a href="/api/file/report/${log.id}/json" class="btn-action-report primary-action" style="padding: 8px 16px; font-size: 0.85rem;">Download JSON</a>
+          <button onclick="downloadPdfFromLog(${JSON.stringify(log).replace(/"/g, '&quot;')})" class="btn-action-report" style="padding: 8px 16px; font-size: 0.85rem;">Download PDF</button>
+        </div>
+      `;
+
+      reportModal.classList.remove('hidden');
+    } catch (e) {
+      alert('Failed to load report details.');
+    }
+  }
+
+  // Delete Log
+  async function deleteLog(id) {
+    if (!confirm(`Are you sure you want to delete scan record #${id}?`)) return;
+    try {
+      const res = await fetch(`/api/file/logs/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        allLogs = allLogs.filter(l => l.id !== id);
+        loadHistory();
+      }
+    } catch (e) {
+      alert('Failed to delete scan record.');
+    }
+  }
+
+  modalCloseBtn.addEventListener('click', () => reportModal.classList.add('hidden'));
+  reportModal.addEventListener('click', (e) => {
+    if (e.target === reportModal) reportModal.classList.add('hidden');
+  });
+
+  function downloadPdfFromLog(d) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, 595.28, 80, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(20);
+    doc.text('CyberShield AI — Threat Scan Report', 40, 42);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(148, 163, 184);
+    doc.text(`Generated: ${d.timestamp} | Static Security Engine`, 40, 62);
+
+    let y = 110;
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text('Verdict Summary', 40, y);
+    y += 20;
+
+    let boxColor = [16, 185, 129];
+    if (d.threat_score >= 70) boxColor = [239, 68, 68];
+    else if (d.threat_score >= 30) boxColor = [245, 158, 11];
+
+    doc.setFillColor(boxColor[0], boxColor[1], boxColor[2]);
+    doc.roundedRect(40, y, 515, 36, 4, 4, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Verdict: ${d.verdict.toUpperCase()} (Threat Score: ${d.threat_score}/100) — Severity: ${d.severity}`, 55, y + 23);
+    y += 55;
+
+    doc.setTextColor(51, 65, 85);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Explanation: ${d.explanation}`, 40, y, { maxWidth: 515 });
+    y += 35;
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Recommended Action:`, 40, y);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`${d.recommendation}`, 40, y + 14, { maxWidth: 515 });
+    y += 45;
+
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text('Metadata & Hashes', 40, y);
+    y += 18;
+
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.text('File Name: ' + d.filename, 40, y);
+    doc.text('Size: ' + (d.file_size_formatted || formatBytes(d.file_size)), 320, y);
+    y += 16;
+    doc.text('MIME Type: ' + d.mime_type, 40, y);
+    doc.text('Entropy: ' + d.entropy + ' / 8.0', 320, y);
+    y += 16;
+    doc.text('SHA-256: ' + d.sha256, 40, y);
+    y += 24;
+
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Threat Indicators (${d.threat_count || (d.threats ? d.threats.length : 0)})`, 40, y);
+    y += 18;
+
+    if (!d.threats || d.threats.length === 0) {
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(16, 185, 129);
+      doc.text('✔ Clean Scan: No threats identified.', 40, y);
+    } else {
+      d.threats.forEach((t, i) => {
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(220, 38, 38);
+        doc.text(`${i + 1}. [${t.severity}] ${t.title}`, 40, y);
+        y += 12;
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(71, 85, 105);
+        doc.text(`${t.description}`, 54, y, { maxWidth: 500 });
+        y += 20;
+      });
+    }
+
+    doc.save(`CyberShield_Report_${d.filename}.pdf`);
+  }
+
+  function formatBytes(bytes) {
+    if (!bytes) return '0 B';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text || '';
+    return div.innerHTML;
+  }
+
+  loadHistory();
+</script>
+{% endblock %}

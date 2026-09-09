@@ -1,0 +1,604 @@
+{% extends "base.html" %}
+{% block page_title %}File Threat Scanner{% endblock %}
+{% block title %}File Threat &amp; Security Detection{% endblock %}
+{% block subtitle %}Deep static inspection &amp; heuristic analysis for malicious code, macros, embedded executables &amp; ransomware patterns{% endblock %}
+
+{% block content %}
+<div class="scanner-container">
+
+  <!-- Safe Static Analysis Notice -->
+  <div class="safety-banner">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="1"/><line x1="12" y1="14" x2="12" y2="16"/>
+    </svg>
+    <div>
+      <strong>Strictly Safe Static Analysis:</strong> Uploaded files are inspected for headers, entropy, byte signatures, and scripts in an isolated memory buffer. Files are <em>never executed</em> on the system.
+    </div>
+  </div>
+
+  <!-- Upload Area Card -->
+  <div class="glass-card" id="uploadSection">
+    <input type="file" id="fileInput" class="hidden" accept=".pdf,.docx,.doc,.xlsx,.pptx,.txt,.zip,.png,.jpg,.jpeg,.gif,.svg,.py,.js,.html,.css,.php,.sh,.bat,.vbs,.ps1,.bin,.exe,.dll,.json">
+
+    <div class="dropzone-card" id="dropzone">
+      <div class="dropzone-icon-wrap">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+      </div>
+      <h3 class="dropzone-title">Drag &amp; Drop your file here</h3>
+      <p class="dropzone-sub">or click to browse from your computer. Supports documents, archives, source-code, and binaries.</p>
+      
+      <div class="dropzone-tags">
+        <span class="type-tag">PDF</span>
+        <span class="type-tag">DOCX</span>
+        <span class="type-tag">TXT</span>
+        <span class="type-tag">ZIP</span>
+        <span class="type-tag">PNG/JPG/SVG</span>
+        <span class="type-tag">PY / JS / HTML</span>
+        <span class="type-tag">EXE / DLL</span>
+      </div>
+    </div>
+
+    <!-- Quick Preset Test Samples -->
+    <div style="margin-top: 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <span style="font-size: 0.8rem; color: var(--text-dim); font-weight: 600; text-transform: uppercase;">Quick Test Samples:</span>
+      <button class="chip chip-safe" onclick="loadSampleFile('clean_report.txt', 'This is a normal executive summary report with clean text content.', 'text/plain')">Clean Text</button>
+      <button class="chip chip-danger" onclick="loadSampleFile('invoice.pdf.exe', 'MZ\x90\x00\x03\x00\x00\x00powershell.exe -enc JABzACAAPQAgAE5ldwAtAE9iamVjdA== vssadmin delete shadows', 'application/x-msdownload')">Double Ext &amp; Ransomware</button>
+      <button class="chip chip-danger" onclick="loadSampleFile('macro_doc.vbs', 'Sub AutoOpen()\n  Set wsh = CreateObject(\x22WScript.Shell\x22)\n  wsh.Run \x22powershell -w hidden -nop Invoke-Expression\x22\nEnd Sub', 'text/vbs')">Malicious Macro Script</button>
+      <button class="chip chip-danger" onclick="loadSampleFile('vector_payload.svg', '<?xml version=\x221.0\x22?><svg xmlns=\x22http://www.w3.org/2000/svg\x22><script>document.write(unescape(\x22%3Cscript%3E\x22));</script></svg>', 'image/svg+xml')">SVG XSS Exploit</button>
+    </div>
+
+    <!-- File Selected Preview -->
+    <div class="file-selected-box hidden" id="filePreviewBox">
+      <div class="file-preview-header">
+        <div class="file-icon-box" id="fileIcon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <div class="file-info-details">
+          <div class="file-name-text" id="previewFileName">filename.pdf</div>
+          <div class="file-sub-meta">
+            <span id="previewFileSize">0 KB</span> &bull; 
+            <span id="previewFileType">PDF Document</span>
+          </div>
+        </div>
+        <button class="btn-remove-file" id="btnRemoveFile" title="Remove selected file">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- Live Scan Progress & Stage Ticker -->
+      <div class="hidden" id="scanProgressArea">
+        <div class="scan-steps-ticker" id="scanStepTicker">
+          <div class="spinner" style="width: 14px; height: 14px; border-width: 2px;"></div>
+          <span id="scanStatusText">Initializing static analysis engine...</span>
+        </div>
+        <div class="scan-progress-wrap">
+          <div class="scan-progress-bar" id="scanProgressBar"></div>
+        </div>
+      </div>
+
+      <div class="scanner-controls" id="scanControls">
+        <button class="btn-scan" id="btnScanFile">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Scan File for Threats</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Error Box -->
+    <div class="error-box hidden" id="scanErrorBox"></div>
+  </div>
+
+  <!-- Scan Results Card (Rendered after analysis) -->
+  <div class="result-card-container hidden" id="scanResultSection">
+    
+    <!-- Top Result & Verdict Card -->
+    <div class="glass-card result-header-card" id="reportHeaderCard">
+      <!-- Radial Gauge -->
+      <div class="gauge-box">
+        <div class="gauge-circle">
+          <svg width="140" height="140" viewBox="0 0 140 140">
+            <circle class="gauge-bg-circle" cx="70" cy="70" r="56" />
+            <circle class="gauge-val-circle" id="gaugeValCircle" cx="70" cy="70" r="56" 
+                    stroke-dasharray="351.86" stroke-dashoffset="351.86" stroke="#10b981" />
+          </svg>
+          <div class="gauge-text-overlay">
+            <div class="gauge-number" id="resultScore">0</div>
+            <div class="gauge-max">Threat Score</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Verdict Details -->
+      <div class="verdict-info-area">
+        <div class="verdict-badge-row">
+          <span class="verdict-pill safe" id="resultVerdictPill">
+            <span id="verdictIcon">✔</span> <span id="resultVerdictText">Safe</span>
+          </span>
+          <span class="severity-pill low" id="resultSeverityPill">Severity: Low</span>
+          <span style="font-size: 0.8rem; color: var(--text-dim); margin-left: auto;" id="resultScanTime">2026-08-17 20:00 UTC</span>
+        </div>
+
+        <h2 class="verdict-headline" id="resultHeadline">File Threat Assessment Completed</h2>
+        <p class="verdict-explanation" id="resultExplanation">No malicious patterns or macro vulnerabilities were identified in the static analysis.</p>
+
+        <div class="recommendation-box" id="resultRecommendationBox">
+          <strong>Recommended Security Action</strong>
+          <span id="resultRecommendation">File is clean. Safe to use in normal workflows.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detected Threats Section -->
+    <div class="glass-card threats-list-card">
+      <div class="section-head-title">
+        <span>Detected Threat Indicators (<span id="threatCount">0</span>)</span>
+      </div>
+
+      <div id="threatsListContainer">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+
+    <!-- File Metadata Section -->
+    <div class="glass-card">
+      <div class="section-head-title" style="margin-bottom: 16px;">
+        <span>Static File Metadata &amp; Cryptographic Signatures</span>
+      </div>
+      <div class="metadata-grid">
+        <div class="meta-item">
+          <span class="meta-label">File Name</span>
+          <span class="meta-value" id="metaFileName">—</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">File Size</span>
+          <span class="meta-value" id="metaFileSize">—</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">MIME Type</span>
+          <span class="meta-value" id="metaMimeType">—</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Binary Header Match</span>
+          <span class="meta-value" id="metaDetectedType">—</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Shannon Entropy</span>
+          <span class="meta-value" id="metaEntropy">—</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Analysis Mode</span>
+          <span class="meta-value" style="color: var(--primary);">Static Heuristics (Safe)</span>
+        </div>
+        <div class="meta-item" style="grid-column: span 2;">
+          <span class="meta-label">SHA-256 Hash</span>
+          <span class="meta-value" id="metaSha256">—</span>
+        </div>
+        <div class="meta-item" style="grid-column: span 2;">
+          <span class="meta-label">MD5 Hash</span>
+          <span class="meta-value" id="metaMd5">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Export & Report Actions -->
+    <div class="glass-card report-actions-row">
+      <button class="btn-action-report primary-action" id="btnDownloadPdf">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+        <span>Download PDF Report</span>
+      </button>
+
+      <button class="btn-action-report" id="btnDownloadJson">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 15 21 19 3 19 3 15"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Export JSON Report</span>
+      </button>
+
+      <a href="/file-history" class="btn-action-report">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        <span>View Scan History</span>
+      </a>
+
+      <button class="btn-action-report" id="btnScanAnother" style="margin-left: auto;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span>Scan Another File</span>
+      </button>
+    </div>
+
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let selectedFile = null;
+  let lastScanResult = null;
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const filePreviewBox = document.getElementById('filePreviewBox');
+  const previewFileName = document.getElementById('previewFileName');
+  const previewFileSize = document.getElementById('previewFileSize');
+  const previewFileType = document.getElementById('previewFileType');
+  const btnRemoveFile = document.getElementById('btnRemoveFile');
+  const btnScanFile = document.getElementById('btnScanFile');
+  const scanControls = document.getElementById('scanControls');
+  const scanProgressArea = document.getElementById('scanProgressArea');
+  const scanProgressBar = document.getElementById('scanProgressBar');
+  const scanStatusText = document.getElementById('scanStatusText');
+  const scanErrorBox = document.getElementById('scanErrorBox');
+  const scanResultSection = document.getElementById('scanResultSection');
+  const uploadSection = document.getElementById('uploadSection');
+  const btnScanAnother = document.getElementById('btnScanAnother');
+  const btnDownloadJson = document.getElementById('btnDownloadJson');
+  const btnDownloadPdf = document.getElementById('btnDownloadPdf');
+
+  // Drag & Drop event handling
+  ['dragenter', 'dragover'].forEach(evt => {
+    dropzone.addEventListener(evt, e => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.add('drag-over');
+    });
+  });
+
+  ['dragleave', 'drop'].forEach(evt => {
+    dropzone.addEventListener(evt, e => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.remove('drag-over');
+    });
+  });
+
+  dropzone.addEventListener('drop', e => {
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleFileSelected(e.dataTransfer.files[0]);
+    }
+  });
+
+  dropzone.addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', e => {
+    if (e.target.files && e.target.files.length > 0) {
+      handleFileSelected(e.target.files[0]);
+    }
+  });
+
+  function handleFileSelected(file) {
+    selectedFile = file;
+    scanErrorBox.classList.add('hidden');
+    previewFileName.textContent = file.name;
+    previewFileSize.textContent = formatBytes(file.size);
+    previewFileType.textContent = file.type || 'Unknown Type (' + (file.name.split('.').pop().toUpperCase() || 'BIN') + ')';
+    filePreviewBox.classList.remove('hidden');
+    scanResultSection.classList.add('hidden');
+  }
+
+  function loadSampleFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const file = new File([blob], filename, { type: mime });
+    handleFileSelected(file);
+  }
+
+  btnRemoveFile.addEventListener('click', (e) => {
+    e.stopPropagation();
+    selectedFile = null;
+    fileInput.value = '';
+    filePreviewBox.classList.add('hidden');
+    scanProgressArea.classList.add('hidden');
+    scanControls.classList.remove('hidden');
+    scanErrorBox.classList.add('hidden');
+  });
+
+  btnScanAnother.addEventListener('click', () => {
+    selectedFile = null;
+    fileInput.value = '';
+    filePreviewBox.classList.add('hidden');
+    scanResultSection.classList.add('hidden');
+    uploadSection.scrollIntoView({ behavior: 'smooth' });
+  });
+
+  // Scan Action with multi-step progress simulation
+  btnScanFile.addEventListener('click', async () => {
+    if (!selectedFile) return;
+
+    scanErrorBox.classList.add('hidden');
+    scanControls.classList.add('hidden');
+    scanProgressArea.classList.remove('hidden');
+    scanProgressBar.style.width = '0%';
+
+    const steps = [
+      { progress: 20, text: 'Extracting file byte buffer & magic headers...' },
+      { progress: 45, text: 'Computing SHA-256 / MD5 cryptographic hashes & Shannon entropy...' },
+      { progress: 70, text: 'Scanning for malicious macros, ransomware strings & reverse shells...' },
+      { progress: 90, text: 'Evaluating double extensions & embedded streams...' },
+    ];
+
+    let currentStep = 0;
+    const progressInterval = setInterval(() => {
+      if (currentStep < steps.length) {
+        scanProgressBar.style.width = steps[currentStep].progress + '%';
+        scanStatusText.textContent = steps[currentStep].text;
+        currentStep++;
+      }
+    }, 280);
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+
+    try {
+      const response = await fetch('/api/file/scan', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await response.json();
+
+      clearInterval(progressInterval);
+      scanProgressBar.style.width = '100%';
+      scanStatusText.textContent = 'Threat assessment complete!';
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Server scan error');
+      }
+
+      lastScanResult = data;
+      setTimeout(() => {
+        scanProgressArea.classList.add('hidden');
+        scanControls.classList.remove('hidden');
+        renderScanResults(data);
+      }, 400);
+
+    } catch (err) {
+      clearInterval(progressInterval);
+      scanProgressArea.classList.add('hidden');
+      scanControls.classList.remove('hidden');
+      scanErrorBox.textContent = err.message || 'Error occurred while scanning file.';
+      scanErrorBox.classList.remove('hidden');
+    }
+  });
+
+  function renderScanResults(d) {
+    scanResultSection.classList.remove('hidden');
+
+    // Score & Gauge
+    const score = d.threat_score;
+    const scoreElem = document.getElementById('resultScore');
+    scoreElem.textContent = score;
+
+    const gaugeCircle = document.getElementById('gaugeValCircle');
+    const totalLength = 351.86;
+    const offset = totalLength - (totalLength * score / 100);
+    gaugeCircle.style.strokeDashoffset = offset;
+
+    // Color logic
+    let strokeColor = '#10b981';
+    let verdictClass = 'safe';
+    let verdictIcon = '✔';
+
+    if (score >= 70) {
+      strokeColor = '#ef4444';
+      verdictClass = 'dangerous';
+      verdictIcon = '⚠';
+    } else if (score >= 30) {
+      strokeColor = '#f59e0b';
+      verdictClass = 'suspicious';
+      verdictIcon = '⚡';
+    }
+    gaugeCircle.style.stroke = strokeColor;
+
+    // Verdict Badge
+    const verdictPill = document.getElementById('resultVerdictPill');
+    verdictPill.className = `verdict-pill ${verdictClass}`;
+    document.getElementById('verdictIcon').textContent = verdictIcon;
+    document.getElementById('resultVerdictText').textContent = d.verdict;
+
+    // Severity
+    const sevPill = document.getElementById('resultSeverityPill');
+    sevPill.className = `severity-pill ${(d.severity || 'low').toLowerCase()}`;
+    sevPill.textContent = `Severity: ${d.severity}`;
+
+    document.getElementById('resultScanTime').textContent = d.scan_timestamp;
+    document.getElementById('resultHeadline').textContent = `${d.verdict} Verdict — Threat Score: ${score}/100`;
+    document.getElementById('resultExplanation').textContent = d.explanation;
+    document.getElementById('resultRecommendation').textContent = d.recommendation;
+
+    // Threats list
+    const threatContainer = document.getElementById('threatsListContainer');
+    document.getElementById('threatCount').textContent = d.threat_count;
+    threatContainer.innerHTML = '';
+
+    if (!d.threats || d.threats.length === 0) {
+      threatContainer.innerHTML = `
+        <div class="no-threats-msg">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <span>Clean Scan: No malicious code patterns, dangerous macros, or suspicious executable artifacts detected.</span>
+        </div>
+      `;
+    } else {
+      d.threats.forEach(t => {
+        const item = document.createElement('div');
+        item.className = 'threat-item';
+        const sevLower = (t.severity || 'low').toLowerCase();
+        item.innerHTML = `
+          <div class="threat-icon">
+            <span class="severity-pill ${sevLower}">${t.severity}</span>
+          </div>
+          <div class="threat-content">
+            <div class="threat-title-row">
+              <span class="threat-name">${escapeHtml(t.title)}</span>
+            </div>
+            <div class="threat-desc">${escapeHtml(t.description)}</div>
+          </div>
+        `;
+        threatContainer.appendChild(item);
+      });
+    }
+
+    // Metadata
+    document.getElementById('metaFileName').textContent = d.filename;
+    document.getElementById('metaFileSize').textContent = d.file_size_formatted;
+    document.getElementById('metaMimeType').textContent = d.mime_type;
+    document.getElementById('metaDetectedType').textContent = d.detected_type;
+    document.getElementById('metaEntropy').textContent = `${d.entropy} / 8.0`;
+    document.getElementById('metaSha256').textContent = d.sha256;
+    document.getElementById('metaMd5').textContent = d.md5;
+
+    // Scroll to results
+    scanResultSection.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // JSON Export
+  btnDownloadJson.addEventListener('click', () => {
+    if (!lastScanResult) return;
+    const jsonStr = JSON.stringify(lastScanResult, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `CyberShield_ScanReport_${lastScanResult.filename}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  // PDF Export
+  btnDownloadPdf.addEventListener('click', async () => {
+    if (!lastScanResult) return;
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    const d = lastScanResult;
+
+    // CyberShield PDF Header
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, 595.28, 80, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(20);
+    doc.text('CyberShield AI — Threat Scan Report', 40, 42);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(148, 163, 184);
+    doc.text(`Generated: ${d.scan_timestamp} | Static Security Engine`, 40, 62);
+
+    // Section 1: Summary Verdict
+    let y = 110;
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text('Executive Verdict Summary', 40, y);
+    y += 20;
+
+    // Verdict Box
+    let boxColor = [16, 185, 129];
+    if (d.threat_score >= 70) boxColor = [239, 68, 68];
+    else if (d.threat_score >= 30) boxColor = [245, 158, 11];
+
+    doc.setFillColor(boxColor[0], boxColor[1], boxColor[2]);
+    doc.roundedRect(40, y, 515, 40, 4, 4, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Verdict: ${d.verdict.toUpperCase()} (Threat Score: ${d.threat_score}/100) — Severity: ${d.severity}`, 55, y + 25);
+    y += 60;
+
+    // Explanation & Recommendation
+    doc.setTextColor(51, 65, 85);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Explanation: ${d.explanation}`, 40, y, { maxWidth: 515 });
+    y += 35;
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Recommended Action:`, 40, y);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`${d.recommendation}`, 40, y + 14, { maxWidth: 515 });
+    y += 45;
+
+    // Section 2: Metadata Table
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text('File Metadata & Hashes', 40, y);
+    y += 18;
+
+    const metaRows = [
+      ['File Name:', d.filename, 'File Size:', d.file_size_formatted],
+      ['MIME Type:', d.mime_type, 'Binary Type:', d.detected_type],
+      ['Entropy:', `${d.entropy} / 8.0`, 'Analysis Mode:', 'Safe Static Heuristics'],
+      ['SHA-256:', d.sha256, '', ''],
+      ['MD5:', d.md5, '', '']
+    ];
+
+    doc.setFontSize(9);
+    metaRows.forEach(row => {
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(71, 85, 105);
+      doc.text(row[0], 40, y);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(15, 23, 42);
+      doc.text(row[1], 110, y, { maxWidth: row[2] ? 170 : 440 });
+
+      if (row[2]) {
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(71, 85, 105);
+        doc.text(row[2], 300, y);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(15, 23, 42);
+        doc.text(row[3], 380, y);
+      }
+      y += 18;
+    });
+    y += 15;
+
+    // Section 3: Threats Found
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text(`Detected Threat Indicators (${d.threat_count})`, 40, y);
+    y += 20;
+
+    if (!d.threats || d.threats.length === 0) {
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(16, 185, 129);
+      doc.text('✔ Clean Scan: No threats or suspicious signatures identified.', 40, y);
+    } else {
+      d.threats.forEach((t, i) => {
+        if (y > 760) {
+          doc.addPage();
+          y = 40;
+        }
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(220, 38, 38);
+        doc.text(`${i + 1}. [${t.severity}] ${t.title}`, 40, y);
+        y += 14;
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(71, 85, 105);
+        doc.text(`${t.description}`, 54, y, { maxWidth: 500 });
+        y += 24;
+      });
+    }
+
+    // Save PDF
+    doc.save(`CyberShield_Report_${d.filename}.pdf`);
+  });
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text || '';
+    return div.innerHTML;
+  }
+</script>
+{% endblock %}

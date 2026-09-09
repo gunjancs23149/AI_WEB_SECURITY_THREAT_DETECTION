@@ -1,0 +1,730 @@
+{% extends "base.html" %}
+{% block page_title %}URL Security Analyzer{% endblock %}
+{% block title %}URL Security Analyzer{% endblock %}
+{% block subtitle %}Detect threats and loopholes in website URLs using AI + rule-based analysis{% endblock %}
+
+{% block content %}
+<div class="url-scanner-page">
+
+  <!-- ── Input Card ── -->
+  <div class="glass-card url-input-card">
+    <div class="card-header-row">
+      <div class="card-header-icon" style="background:rgba(94,106,210,0.12);color:var(--primary);">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Website URL Analyzer</h2>
+        <p class="card-subtitle">Enter any URL to detect attack threats, security loopholes, and get improvement suggestions</p>
+      </div>
+    </div>
+
+    <div class="url-input-group">
+      <div class="url-input-wrap">
+        <span class="url-icon" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </span>
+        <input
+          id="urlInput"
+          type="text"
+          class="url-input"
+          placeholder="https://example.com/login?id=1 or any URL…"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="URL to analyze"
+        />
+        <button class="url-clear-btn" id="urlClearBtn" title="Clear" aria-label="Clear input" style="display:none;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <button class="btn-analyze" id="analyzeBtn" aria-label="Analyze URL">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Analyze
+        <div class="btn-spinner" id="btnSpinner" style="display:none;"></div>
+      </button>
+    </div>
+
+    <!-- Quick examples -->
+    <div class="url-examples">
+      <span class="examples-label">Try:</span>
+      <button class="example-chip" data-url="https://shop.com/search?q=laptop&page=2">Benign URL</button>
+      <button class="example-chip" data-url="http://example.com/login?id=' OR 1=1--">SQL Injection</button>
+      <button class="example-chip" data-url="http://site.com/search?q=<script>alert(1)</script>">XSS</button>
+      <button class="example-chip" data-url="http://example.com/redirect?url=http://evil.com">Open Redirect</button>
+      <button class="example-chip" data-url="http://example.com/view?file=../../etc/passwd">Path Traversal</button>
+      <button class="example-chip" data-url="http://example.com/.env">Exposed Config</button>
+      <button class="example-chip" data-url="http://paypa1-secure.com/verify?session=1234">Phishing</button>
+    </div>
+  </div>
+
+  <!-- ── Results Panel (hidden until scan) ── -->
+  <div id="resultsPanel" class="results-panel" style="display:none;">
+
+    <!-- Verdict Banner -->
+    <div class="glass-card verdict-card" id="verdictCard">
+      <div class="verdict-layout">
+        <div class="verdict-left">
+          <div class="verdict-icon-wrap" id="verdictIconWrap">
+            <!-- injected by JS -->
+          </div>
+          <div class="verdict-info">
+            <div class="verdict-label" id="verdictLabel">—</div>
+            <div class="verdict-url-display" id="verdictUrl"></div>
+          </div>
+        </div>
+        <div class="verdict-right">
+          <div class="verdict-conf-label">Model Confidence</div>
+          <div class="verdict-conf-val" id="verdictConf">—</div>
+          <div class="verdict-conf-bar-track">
+            <div class="verdict-conf-bar" id="verdictConfBar" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+      <p class="verdict-desc" id="verdictDesc"></p>
+    </div>
+
+    <div class="results-grid">
+
+      <!-- ── All Scores ── -->
+      <div class="glass-card scores-card">
+        <div class="card-header-row">
+          <div class="card-header-icon" style="background:rgba(94,106,210,0.10);color:var(--primary);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
+          <h3 class="card-title">Threat Class Scores</h3>
+        </div>
+        <div id="allScoresContainer" class="all-scores-list"></div>
+      </div>
+
+      <!-- ── URL Breakdown ── -->
+      <div class="glass-card url-breakdown-card">
+        <div class="card-header-row">
+          <div class="card-header-icon" style="background:rgba(16,185,129,0.10);color:var(--safe);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </div>
+          <h3 class="card-title">URL Structure</h3>
+        </div>
+        <div id="urlBreakdownContainer" class="url-breakdown-list"></div>
+      </div>
+
+    </div>
+
+    <!-- ── Loopholes Panel ── -->
+    <div class="glass-card loopholes-card" id="loopholesCard" style="display:none;">
+      <div class="card-header-row">
+        <div class="card-header-icon" style="background:rgba(239,68,68,0.10);color:var(--danger);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div>
+          <h3 class="card-title">Security Loopholes Detected</h3>
+          <p class="card-subtitle" id="loopholesSubtitle"></p>
+        </div>
+      </div>
+      <div id="loopholesContainer" class="loopholes-list"></div>
+    </div>
+
+    <!-- ── Suggestions Panel ── -->
+    <div class="glass-card suggestions-card" id="suggestionsCard" style="display:none;">
+      <div class="card-header-row">
+        <div class="card-header-icon" style="background:rgba(245,158,11,0.10);color:#F59E0B;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <div>
+          <h3 class="card-title">Security Improvement Suggestions</h3>
+          <p class="card-subtitle">Proactive hardening recommendations for this URL</p>
+        </div>
+      </div>
+      <div id="suggestionsContainer" class="suggestions-list"></div>
+    </div>
+
+    <!-- ── Signals Summary ── -->
+    <div class="glass-card signals-card">
+      <div class="card-header-row">
+        <div class="card-header-icon" style="background:rgba(124,58,237,0.10);color:var(--accent);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <h3 class="card-title">Detection Signals</h3>
+      </div>
+      <div id="signalsContainer" class="signals-list"></div>
+    </div>
+
+  </div><!-- /resultsPanel -->
+
+  <!-- ── Recent Scans ── -->
+  <div class="glass-card recent-scans-card">
+    <div class="card-header-row">
+      <div class="card-header-icon" style="background:rgba(94,106,210,0.10);color:var(--primary);">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      </div>
+      <h3 class="card-title">Recent Scans</h3>
+    </div>
+    <div id="recentScansContainer" class="recent-scans-list">
+      <div class="empty-state-small">No scans yet — analyze a URL above to get started.</div>
+    </div>
+  </div>
+
+</div><!-- /url-scanner-page -->
+
+<style>
+/* ── URL Scanner Page Layout ── */
+.url-scanner-page { display: flex; flex-direction: column; gap: 20px; }
+
+/* ── Input Card ── */
+.url-input-card { padding: 28px 28px 22px; }
+
+.url-input-group {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+  align-items: center;
+}
+.url-input-wrap {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.url-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.url-input {
+  width: 100%;
+  padding: 12px 38px 12px 42px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.url-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(94,106,210,0.15);
+}
+.url-input::placeholder { color: var(--text-dim); }
+.url-clear-btn {
+  position: absolute;
+  right: 10px;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  transition: color 0.15s;
+}
+.url-clear-btn:hover { color: var(--text); }
+
+.btn-analyze {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+  position: relative;
+}
+.btn-analyze:hover { background: var(--primary-hover); box-shadow: 0 4px 14px rgba(94,106,210,0.35); }
+.btn-analyze:active { transform: scale(0.97); }
+.btn-analyze:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+.btn-spinner {
+  width: 14px; height: 14px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Example Chips ── */
+.url-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.examples-label {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.example-chip {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.example-chip:hover {
+  background: rgba(94,106,210,0.12);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* ── Results Panel ── */
+.results-panel { display: flex; flex-direction: column; gap: 20px; animation: fadeSlideIn 0.35s var(--ease-expo); }
+@keyframes fadeSlideIn { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+
+/* ── Verdict Card ── */
+.verdict-card { padding: 24px 28px; }
+.verdict-layout { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
+.verdict-left  { display: flex; align-items: center; gap: 18px; }
+.verdict-icon-wrap {
+  width: 52px; height: 52px;
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  font-size: 1.4rem;
+}
+.verdict-label { font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
+.verdict-url-display {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  margin-top: 4px;
+  word-break: break-all;
+  max-width: 420px;
+}
+.verdict-right { text-align: right; min-width: 140px; }
+.verdict-conf-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); font-weight: 600; }
+.verdict-conf-val { font-family: var(--mono); font-size: 1.8rem; font-weight: 700; margin: 4px 0 6px; }
+.verdict-conf-bar-track { height: 6px; background: var(--surface-2); border-radius: 3px; }
+.verdict-conf-bar { height: 100%; border-radius: 3px; transition: width 0.6s var(--ease-expo); }
+.verdict-desc { margin-top: 16px; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6; padding-top: 16px; border-top: 1px solid var(--border); }
+
+/* verdict color variants */
+.verdict-safe   .verdict-icon-wrap { background: rgba(16,185,129,0.12); color: var(--safe); }
+.verdict-safe   .verdict-label     { color: var(--safe); }
+.verdict-safe   .verdict-conf-val  { color: var(--safe); }
+.verdict-safe   .verdict-conf-bar  { background: var(--safe); }
+.verdict-danger .verdict-icon-wrap { background: rgba(239,68,68,0.12); color: var(--danger); }
+.verdict-danger .verdict-label     { color: var(--danger); }
+.verdict-danger .verdict-conf-val  { color: var(--danger); }
+.verdict-danger .verdict-conf-bar  { background: var(--danger); }
+.verdict-warning .verdict-icon-wrap { background: rgba(245,158,11,0.12); color: #F59E0B; }
+.verdict-warning .verdict-label    { color: #F59E0B; }
+.verdict-warning .verdict-conf-val { color: #F59E0B; }
+.verdict-warning .verdict-conf-bar { background: #F59E0B; }
+.verdict-loophole .verdict-icon-wrap { background: rgba(124,58,237,0.12); color: var(--accent); }
+.verdict-loophole .verdict-label   { color: var(--accent); }
+.verdict-loophole .verdict-conf-val { color: var(--accent); }
+.verdict-loophole .verdict-conf-bar { background: var(--accent); }
+
+/* ── Results Grid ── */
+.results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .results-grid { grid-template-columns: 1fr; } }
+.scores-card, .url-breakdown-card { padding: 22px; }
+
+/* ── Score Bars ── */
+.all-scores-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.score-row { display: flex; flex-direction: column; gap: 5px; }
+.score-row-header { display: flex; justify-content: space-between; align-items: center; }
+.score-label { font-size: 0.8rem; font-weight: 600; color: var(--text); }
+.score-pct   { font-family: var(--mono); font-size: 0.78rem; color: var(--text-secondary); }
+.score-bar-track { height: 5px; background: var(--surface-2); border-radius: 3px; }
+.score-bar { height: 100%; border-radius: 3px; transition: width 0.5s var(--ease-expo); }
+.score-normal   { background: var(--safe); }
+.score-sqli     { background: var(--danger); }
+.score-xss      { background: #F97316; }
+.score-phishing { background: #A855F7; }
+.score-csrf     { background: #EC4899; }
+.score-ddos     { background: #3B82F6; }
+.score-loophole { background: var(--accent); }
+
+/* ── URL Breakdown ── */
+.url-breakdown-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.url-part-row { display: flex; flex-direction: column; gap: 3px; }
+.url-part-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); font-weight: 600; }
+.url-part-value { font-family: var(--mono); font-size: 0.8rem; color: var(--text); word-break: break-all; padding: 5px 8px; background: var(--surface-2); border-radius: 6px; border: 1px solid var(--border); }
+.url-part-value.empty { color: var(--text-dim); font-style: italic; }
+
+/* ── Loopholes ── */
+.loopholes-card, .suggestions-card { padding: 22px; }
+.loopholes-list, .suggestions-list { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+
+.loophole-item {
+  display: flex;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  animation: fadeSlideIn 0.3s var(--ease-expo);
+}
+.loophole-sev {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  height: fit-content;
+  margin-top: 2px;
+}
+.sev-critical { background: rgba(239,68,68,0.15); color: #F87171; }
+.sev-high     { background: rgba(245,158,11,0.15); color: #FCD34D; }
+.sev-medium   { background: rgba(124,58,237,0.15); color: #A78BFA; }
+.sev-low      { background: rgba(16,185,129,0.15); color: #6EE7B7; }
+
+.loophole-body { flex: 1; }
+.loophole-title { font-size: 0.875rem; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.loophole-cat   { font-size: 0.7rem; color: var(--text-dim); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 4px; }
+.loophole-desc  { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.55; }
+.loophole-matched { margin-top: 6px; font-family: var(--mono); font-size: 0.72rem; color: var(--danger); background: rgba(239,68,68,0.07); padding: 4px 8px; border-radius: 5px; word-break: break-all; }
+
+/* ── Suggestions ── */
+.suggestion-item {
+  display: flex;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(245,158,11,0.2);
+  background: rgba(245,158,11,0.04);
+}
+.suggestion-icon { flex-shrink: 0; margin-top: 2px; color: #F59E0B; }
+.suggestion-body { flex: 1; }
+.suggestion-title { font-size: 0.875rem; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.suggestion-sev   { display: inline-block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 4px; margin-bottom: 5px; }
+.suggestion-desc  { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.55; }
+
+/* ── Signals ── */
+.signals-card { padding: 22px; }
+.signals-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.signal-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.signal-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.signal-dot-safe   { background: var(--safe); }
+.signal-dot-danger { background: var(--danger); }
+.signal-dot-warn   { background: #F59E0B; }
+
+/* ── Recent Scans ── */
+.recent-scans-card { padding: 22px; }
+.recent-scans-list { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.recent-scan-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.recent-scan-row:hover { background: rgba(94,106,210,0.06); }
+.recent-scan-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.badge-safe     { background: rgba(16,185,129,0.12); color: var(--safe); }
+.badge-danger   { background: rgba(239,68,68,0.12); color: var(--danger); }
+.badge-warning  { background: rgba(245,158,11,0.12); color: #F59E0B; }
+.badge-loophole { background: rgba(124,58,237,0.12); color: var(--accent); }
+
+.recent-scan-url {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recent-scan-time { font-size: 0.72rem; color: var(--text-dim); flex-shrink: 0; }
+
+.empty-state-small { text-align: center; padding: 24px; color: var(--text-dim); font-size: 0.85rem; }
+
+/* card-header-row reuse */
+.card-header-row { display: flex; align-items: center; gap: 12px; }
+.card-header-icon { width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.card-title    { font-size: 0.95rem; font-weight: 700; margin: 0; }
+.card-subtitle { font-size: 0.78rem; color: var(--text-dim); margin: 2px 0 0; }
+</style>
+
+<script>
+const urlInput   = document.getElementById('urlInput');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const btnSpinner = document.getElementById('btnSpinner');
+const urlClearBtn = document.getElementById('urlClearBtn');
+const resultsPanel = document.getElementById('resultsPanel');
+
+// ── Clear button visibility ──
+urlInput.addEventListener('input', () => {
+  urlClearBtn.style.display = urlInput.value ? 'flex' : 'none';
+});
+urlClearBtn.addEventListener('click', () => {
+  urlInput.value = '';
+  urlClearBtn.style.display = 'none';
+  urlInput.focus();
+});
+
+// ── Example chips ──
+document.querySelectorAll('.example-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    urlInput.value = chip.dataset.url;
+    urlClearBtn.style.display = 'flex';
+    urlInput.focus();
+    runAnalysis();
+  });
+});
+
+// ── Enter key ──
+urlInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') runAnalysis();
+});
+
+analyzeBtn.addEventListener('click', runAnalysis);
+
+// ── Score color map ──
+const SCORE_CLASS = {
+  Normal:   'score-normal',
+  SQLi:     'score-sqli',
+  XSS:      'score-xss',
+  Phishing: 'score-phishing',
+  CSRF:     'score-csrf',
+  DDoS:     'score-ddos',
+  Loophole: 'score-loophole',
+};
+
+// ── Verdict icon SVGs ──
+const ICONS = {
+  safe: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>`,
+  danger: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+  loophole: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+  warning: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+};
+
+async function runAnalysis() {
+  const url = urlInput.value.trim();
+  if (!url) { urlInput.focus(); urlInput.style.borderColor = 'var(--danger)'; setTimeout(() => urlInput.style.borderColor = '', 1000); return; }
+
+  // Loading state
+  analyzeBtn.disabled = true;
+  btnSpinner.style.display = 'inline-block';
+  analyzeBtn.querySelector('svg').style.display = 'none';
+  resultsPanel.style.display = 'none';
+
+  try {
+    const res = await fetch('/api/url/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    const data = await res.json();
+
+    if (data.error) {
+      showError(data.error);
+      return;
+    }
+
+    renderResults(data);
+    loadRecentScans();
+  } catch (err) {
+    showError('Network error — please check your connection.');
+  } finally {
+    analyzeBtn.disabled = false;
+    btnSpinner.style.display = 'none';
+    analyzeBtn.querySelector('svg').style.display = '';
+  }
+}
+
+function renderResults(data) {
+  // ── Verdict card ──
+  const vc = document.getElementById('verdictCard');
+  vc.className = 'glass-card verdict-card';
+  let vcClass = 'verdict-safe', iconKey = 'safe', labelText = 'Clean — No Threats Detected';
+
+  if (data.label === 'Loophole' || data.loopholes_detected) {
+    vcClass = 'verdict-loophole'; iconKey = 'loophole'; labelText = 'Loophole Detected';
+  } else if (data.is_malicious) {
+    vcClass = 'verdict-danger'; iconKey = 'danger'; labelText = `Threat: ${data.label}`;
+  }
+
+  if (data.is_malicious || data.loopholes_detected) {
+    vc.classList.add(vcClass);
+  } else {
+    vc.classList.add('verdict-safe');
+  }
+
+  document.getElementById('verdictIconWrap').innerHTML = ICONS[iconKey];
+  document.getElementById('verdictLabel').textContent  = labelText;
+  document.getElementById('verdictUrl').textContent    = data.url || '';
+  document.getElementById('verdictConf').textContent   = data.confidence.toFixed(1) + '%';
+  document.getElementById('verdictDesc').textContent   = data.description || '';
+
+  const bar = document.getElementById('verdictConfBar');
+  setTimeout(() => { bar.style.width = data.confidence + '%'; }, 80);
+
+  // ── All Scores ──
+  const sc = document.getElementById('allScoresContainer');
+  sc.innerHTML = '';
+  (data.all_scores || []).forEach(item => {
+    const cls = SCORE_CLASS[item.label] || 'score-normal';
+    sc.innerHTML += `
+      <div class="score-row">
+        <div class="score-row-header">
+          <span class="score-label">${item.label}</span>
+          <span class="score-pct">${item.score.toFixed(2)}%</span>
+        </div>
+        <div class="score-bar-track"><div class="score-bar ${cls}" style="width:0%" data-w="${item.score}"></div></div>
+      </div>`;
+  });
+  setTimeout(() => {
+    sc.querySelectorAll('.score-bar').forEach(b => { b.style.width = b.dataset.w + '%'; });
+  }, 100);
+
+  // ── URL Breakdown ──
+  const ub = document.getElementById('urlBreakdownContainer');
+  const parts = [
+    { label: 'Scheme', val: data.url_scheme || '—' },
+    { label: 'Domain', val: data.url_domain || '—' },
+    { label: 'Path',   val: data.url_path   || '/' },
+    { label: 'Query',  val: data.url_query  || '(none)' },
+  ];
+  ub.innerHTML = parts.map(p => `
+    <div class="url-part-row">
+      <span class="url-part-label">${p.label}</span>
+      <span class="url-part-value${!p.val || p.val === '(none)' ? ' empty' : ''}">${escHtml(p.val)}</span>
+    </div>`).join('');
+
+  // ── Loopholes ──
+  const lc = document.getElementById('loopholesCard');
+  const ll = document.getElementById('loopholesContainer');
+  if (data.loopholes && data.loopholes.length > 0) {
+    lc.style.display = '';
+    document.getElementById('loopholesSubtitle').textContent =
+      `${data.loopholes.length} security issue(s) found in this URL`;
+    ll.innerHTML = data.loopholes.map(lh => `
+      <div class="loophole-item">
+        <span class="loophole-sev sev-${lh.severity.toLowerCase()}">${lh.severity}</span>
+        <div class="loophole-body">
+          <div class="loophole-title">${escHtml(lh.title)}</div>
+          <div class="loophole-cat">${escHtml(lh.category)}</div>
+          <div class="loophole-desc">${escHtml(lh.description)}</div>
+          <div class="loophole-matched">Matched: ${escHtml(lh.matched)}</div>
+        </div>
+      </div>`).join('');
+  } else {
+    lc.style.display = 'none';
+  }
+
+  // ── Suggestions ──
+  const sugCard = document.getElementById('suggestionsCard');
+  const sugCont = document.getElementById('suggestionsContainer');
+  if (data.suggestions && data.suggestions.length > 0) {
+    sugCard.style.display = '';
+    sugCont.innerHTML = data.suggestions.map(s => `
+      <div class="suggestion-item">
+        <div class="suggestion-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <div class="suggestion-body">
+          <div class="suggestion-title">${escHtml(s.title)}</div>
+          <span class="suggestion-sev sev-${s.severity.toLowerCase()}">${s.severity}</span>
+          <div class="suggestion-desc">${escHtml(s.description)}</div>
+        </div>
+      </div>`).join('');
+  } else {
+    sugCard.style.display = 'none';
+  }
+
+  // ── Signals ──
+  const signalsCont = document.getElementById('signalsContainer');
+  signalsCont.innerHTML = (data.signals || []).map(sig => {
+    const isDanger = sig.includes('THREAT') || sig.includes('issue');
+    const dotCls = isDanger ? 'signal-dot-danger' : 'signal-dot-safe';
+    return `<div class="signal-item"><div class="signal-dot ${dotCls}"></div>${escHtml(sig)}</div>`;
+  }).join('');
+
+  // Show results
+  resultsPanel.style.display = 'flex';
+  resultsPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function loadRecentScans() {
+  try {
+    const res  = await fetch('/api/url/logs?limit=8');
+    const logs = await res.json();
+    const container = document.getElementById('recentScansContainer');
+    if (!logs.length) {
+      container.innerHTML = '<div class="empty-state-small">No scans yet — analyze a URL above to get started.</div>';
+      return;
+    }
+    container.innerHTML = logs.map(log => {
+      const isSafe = !log.is_malicious && !log.loopholes_detected;
+      const isLoophole = log.loopholes_detected && !log.is_malicious;
+      let badgeClass = isSafe ? 'badge-safe' : (isLoophole ? 'badge-loophole' : 'badge-danger');
+      let badgeText  = isSafe ? 'Safe' : (isLoophole ? 'Loophole' : log.label);
+      return `
+        <div class="recent-scan-row" onclick="fillUrl('${escHtml(log.url)}')">
+          <span class="recent-scan-badge ${badgeClass}">${badgeText}</span>
+          <span class="recent-scan-url">${escHtml(log.url)}</span>
+          <span class="recent-scan-time">${log.timestamp}</span>
+        </div>`;
+    }).join('');
+  } catch (e) { /* silently fail */ }
+}
+
+function fillUrl(url) {
+  urlInput.value = url;
+  urlClearBtn.style.display = 'flex';
+  urlInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  urlInput.focus();
+}
+
+function showError(msg) {
+  resultsPanel.style.display = 'none';
+  alert('Error: ' + msg);
+}
+
+function escHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Load recent scans on page load
+loadRecentScans();
+</script>
+{% endblock %}

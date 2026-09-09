@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+{% block page_title %}CyberShield AI{% endblock %}
+{% block body_class %}landing-page{% endblock %}
+
+{% block body %}
+<!-- ── Landing page — no app shell sidebar ── -->
+
+<!-- Ambient background layers -->
+<div class="landing-blob-1" aria-hidden="true"></div>
+<div class="landing-blob-2" aria-hidden="true"></div>
+<div class="landing-blob-3" aria-hidden="true"></div>
+<div class="landing-noise"  aria-hidden="true"></div>
+<div class="landing-grid"   aria-hidden="true"></div>
+
+<div class="landing">
+
+  <!-- ── Navigation ── -->
+  <nav class="landing-nav" role="navigation" aria-label="Site navigation">
+    <a class="landing-brand" href="/" aria-label="CyberShield AI Home">
+      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M16 2L4 8v8c0 7.7 5.1 14.9 12 16.8C22.9 30.9 28 23.7 28 16V8L16 2z" fill="url(#sg2)" opacity="0.95"/>
+        <path d="M12 16l3 3 6-6" stroke="#5E6AD2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs><linearGradient id="sg2" x1="4" y1="2" x2="28" y2="27"><stop offset="0%" stop-color="#5E6AD2"/><stop offset="100%" stop-color="#7C3AED"/></linearGradient></defs>
+      </svg>
+      <span>CyberShield <span style="color:var(--primary)">AI</span></span>
+    </a>
+
+    <div class="landing-nav-links">
+      <a href="#features">Capabilities</a>
+      <a href="#technology">Technology</a>
+      <a href="#architecture">Architecture</a>
+      <a href="/url-scanner" style="color:var(--primary); font-weight:600;">URL Analyzer</a>
+      <a href="/dashboard" class="btn-nav">Launch Console →</a>
+    </div>
+  </nav>
+
+  <!-- ── Hero ── -->
+  <section class="hero" id="hero">
+    <div class="hero-content">
+      <div class="hero-badge" aria-label="Product category">
+        Enterprise Defense · URL Threat Analysis Engine
+      </div>
+
+      <h1 class="hero-title">
+        Website URL Threat &amp;<br>
+        <span class="gradient-text">Security Loophole Detection</span>
+      </h1>
+
+      <p class="hero-desc">
+        An enterprise-grade cyber defense platform using a
+        <strong>Bi-LSTM + GRU Deep Learning Engine</strong> combined with
+        <strong>25+ Rule-Based Loophole Detectors</strong> to identify
+        SQL injection, XSS, phishing, open redirects, path traversal,
+        IDOR, exposed endpoints, and more — in real-time via URL.
+      </p>
+
+      <div class="hero-actions">
+        <a href="/url-scanner" class="btn-hero-primary">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Analyze a URL
+        </a>
+        <a href="/analyzer" class="btn-hero-secondary">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Web Request Analyzer
+        </a>
+      </div>
+
+      <!-- Stats row -->
+      <div class="hero-stats" aria-label="Key stats">
+        <div class="hero-stat">
+          <span class="hero-stat-val">7</span>
+          <span class="hero-stat-label">Threat Classes</span>
+        </div>
+        <div class="hero-stat-divider" aria-hidden="true"></div>
+        <div class="hero-stat">
+          <span class="hero-stat-val">25+</span>
+          <span class="hero-stat-label">Loophole Rules</span>
+        </div>
+        <div class="hero-stat-divider" aria-hidden="true"></div>
+        <div class="hero-stat">
+          <span class="hero-stat-val">Real-Time</span>
+          <span class="hero-stat-label">URL Analysis</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Terminal preview -->
+    <div class="hero-visual" aria-hidden="true">
+      <div class="mock-terminal">
+        <div class="terminal-bar">
+          <span class="dot red"></span>
+          <span class="dot yellow"></span>
+          <span class="dot green"></span>
+          <span class="terminal-title">CyberShield — Multi-Engine Monitor</span>
+        </div>
+        <div class="terminal-body" id="heroTerminal"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Features ── -->
+  <section class="section" id="features">
+    <div class="section-inner">
+      <h2 class="section-title">Comprehensive Security Capabilities</h2>
+      <p class="section-desc">Unified multi-layer protection for enterprise files and real-time network request payloads, powered by deep heuristic analysis and neural inference.</p>
+
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon" style="background:rgba(94,106,210,0.10); color:var(--primary);">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </div>
+          <h3>URL Threat Classification</h3>
+          <p>Paste any URL to instantly classify it across 7 threat categories: Normal, SQLi, XSS, Phishing, CSRF, DDoS, and Loophole — powered by a hybrid Bi-LSTM + GRU neural network.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon" style="background:rgba(239,68,68,0.10); color:var(--danger);">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+          <h3>Security Loophole Detection</h3>
+          <p>25+ rule-based checks covering open redirects, path traversal, IDOR, exposed admin endpoints, command injection, SSRF, JWT leaks, and authentication bypass patterns.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon" style="background:rgba(16,185,129,0.10); color:var(--safe);">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <h3>Improvement Suggestions</h3>
+          <p>When no threat is found, the system analyzes the URL structure and provides actionable hardening advice — HTTPS migration, CSRF protection, token handling, API versioning, and more.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon" style="background:rgba(124,58,237,0.10); color:var(--accent);">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
+          <h3>Scan History &amp; Logs</h3>
+          <p>Complete historical scan archives powered by SQLite. Every URL analysis is logged with full details — loopholes, confidence scores, and suggestions — for audit and review.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Technology ── -->
+  <section class="section section-alt" id="technology">
+    <div class="section-inner">
+      <h2 class="section-title">Engine &amp; Technology Stack</h2>
+      <p class="section-desc">Industry-standard static heuristic algorithms combined with deep learning architectures for high-confidence threat classification.</p>
+
+      <div class="tech-grid">
+        <div class="tech-item">
+          <span class="tech-label">Deep Learning Engine</span>
+          <span class="tech-value">Bi-LSTM + GRU (Keras / TensorFlow)</span>
+        </div>
+        <div class="tech-item">
+          <span class="tech-label">Loophole Detection</span>
+          <span class="tech-value">25+ Rule-Based Regex Patterns</span>
+        </div>
+        <div class="tech-item">
+          <span class="tech-label">Threat Classes</span>
+          <span class="tech-value">SQLi · XSS · Phishing · CSRF · DDoS · Loophole · Normal</span>
+        </div>
+        <div class="tech-item">
+          <span class="tech-label">Loophole Types</span>
+          <span class="tech-value">Open Redirect · Path Traversal · IDOR · SSRF · Auth Bypass</span>
+        </div>
+        <div class="tech-item">
+          <span class="tech-label">Backend &amp; Database</span>
+          <span class="tech-value">Python Flask · SQLite SQLAlchemy</span>
+        </div>
+        <div class="tech-item">
+          <span class="tech-label">URL Parsing</span>
+          <span class="tech-value">Python urllib · Double URL-Decode Evasion Detection</span>
+        </div>
+        <div class="tech-item">
+          <span class="tech-label">Suggestions Engine</span>
+          <span class="tech-value">Pattern-Based · HTTPS · CSRF · Token Safety · API Versioning</span>
+        </div>
+        <div class="tech-item">
+          <span class="tech-label">Design System</span>
+          <span class="tech-value">Dark / Light Mode · Linear Precision UI</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Architecture ── -->
+  <section class="section" id="architecture">
+    <div class="section-inner">
+      <h2 class="section-title">Dual Threat Analysis Pipeline</h2>
+      <p class="section-desc">Safe multi-stage inspection flow — files and network payloads processed in isolated memory buffers with zero system execution.</p>
+
+      <div class="arch-flow">
+        <div class="arch-step">
+          <div class="arch-num" aria-hidden="true">1</div>
+          <h4>URL Ingestion</h4>
+          <p>The submitted URL is parsed and URL-decoded (including double-encoded evasions) to expose hidden attack patterns.</p>
+        </div>
+        <div class="arch-arrow" aria-hidden="true">→</div>
+        <div class="arch-step">
+          <div class="arch-num" aria-hidden="true">2</div>
+          <h4>AI Classification</h4>
+          <p>The Bi-LSTM + GRU model classifies the URL across 7 threat classes with confidence scoring and threshold gating.</p>
+        </div>
+        <div class="arch-arrow" aria-hidden="true">→</div>
+        <div class="arch-step">
+          <div class="arch-num" aria-hidden="true">3</div>
+          <h4>Loophole Detection</h4>
+          <p>25+ rule-based regex patterns check for open redirects, path traversal, IDOR, exposed endpoints, SSRF, and auth bypass.</p>
+        </div>
+        <div class="arch-arrow" aria-hidden="true">→</div>
+        <div class="arch-step">
+          <div class="arch-num" aria-hidden="true">4</div>
+          <h4>Verdict &amp; Suggestions</h4>
+          <p>Signals are merged into a final verdict. Clean URLs receive contextual hardening suggestions. All results are logged to DB.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Footer ── -->
+  <footer class="landing-footer">
+    <p class="footer-sub">File Threat &amp; Web Security Detection System</p>
+  </footer>
+
+</div><!-- /landing -->
+
+<style>
+/* ── Hero Stats ── */
+.hero-stats {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-top: 36px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+.hero-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 24px 0 0;
+}
+.hero-stat:first-child { padding-left: 0; }
+.hero-stat-val {
+  font-family: var(--mono);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.hero-stat-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.hero-stat-divider {
+  width: 1px;
+  height: 32px;
+  background: var(--border);
+  margin: 0 24px 0 0;
+  flex-shrink: 0;
+}
+
+/* Scroll reveal helper */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.7s var(--ease-expo), transform 0.7s var(--ease-expo);
+}
+.reveal.visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 768px) {
+  .hero-stats { flex-wrap: wrap; gap: 16px; }
+  .hero-stat-divider { display: none; }
+  .hero-stat { padding: 0; }
+}
+</style>
+
+<script>
+  /* ── Hero terminal animation ── */
+  const TERMINAL_LINES = [
+    { text: '$ cybershield analyze-url https://shop.com/search?q=laptop', type: 'cmd' },
+    { text: '[SAFE] URL Clean — Bi-LSTM: Normal 97.3% confidence', type: 'safe' },
+    { text: '$ cybershield analyze-url http://site.com/login?id=\' OR 1=1--', type: 'cmd' },
+    { text: '[THREAT] SQL Injection Detected — 94.8% confidence', type: 'danger' },
+    { text: '$ cybershield analyze-url http://example.com/redirect?url=http://evil.com', type: 'cmd' },
+    { text: '[LOOPHOLE] Open Redirect Detected — Attacker can redirect users to malicious sites', type: 'danger' },
+    { text: '$ cybershield analyze-url http://example.com/view?file=../../etc/passwd', type: 'cmd' },
+    { text: '[CRITICAL] Path Traversal — Sensitive file access attempt detected', type: 'danger' },
+    { text: '$ cybershield analyze-url https://api.saas.com/v2/users?page=1', type: 'cmd' },
+    { text: '[SAFE] No threats. Suggestion: Add CSRF protection on state-changing endpoints', type: 'info' },
+    { text: '$ cybershield analyze-url http://portal.org/.env', type: 'cmd' },
+    { text: '[CRITICAL] Exposed Config File — .env publicly accessible!', type: 'danger' },
+  ];
+
+  const heroTerm = document.getElementById('heroTerminal');
+  let lineIdx = 0;
+  function typeLine() {
+    if (!heroTerm) return;
+    const l = TERMINAL_LINES[lineIdx % TERMINAL_LINES.length];
+    const div = document.createElement('div');
+    div.className = 'term-line ' + l.type;
+    div.textContent = l.text;
+    div.style.animationDelay = '0ms';
+    heroTerm.appendChild(div);
+    heroTerm.scrollTop = heroTerm.scrollHeight;
+    if (heroTerm.children.length > 14) heroTerm.removeChild(heroTerm.firstChild);
+    lineIdx++;
+    setTimeout(typeLine, 1900 + Math.random() * 400);
+  }
+  setTimeout(typeLine, 700);
+
+  /* ── Scroll reveal ── */
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add('visible'); observer.unobserve(e.target); }
+    });
+  }, { threshold: 0.12 });
+
+  document.querySelectorAll('.feature-card, .tech-item, .arch-step').forEach((el, i) => {
+    el.classList.add('reveal');
+    el.style.transitionDelay = (i * 0.06) + 's';
+    observer.observe(el);
+  });
+
+  /* ── Parallax hero on scroll ── */
+  const heroContent = document.querySelector('.hero-content');
+  const heroVisual  = document.querySelector('.hero-visual');
+  let ticking = false;
+
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const factor = Math.min(y / (window.innerHeight * 0.5), 1);
+        if (heroContent) {
+          heroContent.style.opacity = 1 - factor * 0.6;
+          heroContent.style.transform = `translateY(${y * 0.15}px)`;
+        }
+        if (heroVisual) {
+          heroVisual.style.transform = `translateY(${y * 0.08}px)`;
+        }
+        ticking = false;
+      });
+      ticking = true;
+    }
+  }, { passive: true });
+
+  /* Respect reduced motion */
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    window.removeEventListener('scroll', () => {});
+  }
+</script>
+{% endblock %}
