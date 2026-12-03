@@ -1,4 +1,4 @@
-"""
+"""  """"""
 app.py
 ------
 Flask backend for CyberShield AI — URL & Web Threat Detection System.
@@ -12,11 +12,12 @@ Analyzes URLs for:
 
 import json
 import logging
+import os
 import pickle
 from datetime import datetime
 from pathlib import Path
 
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
 import numpy as np
 from tensorflow.keras.models import load_model
@@ -337,5 +338,12 @@ def delete_url_log(log_id):
     return jsonify({"success": True, "message": "Log entry deleted."})
 
 
+@app.route("/ieee")
+def ieee_dashboard():
+    return send_from_directory(Path(__file__).parent / "IEEE", "index.html")
+
+
 if __name__ == "__main__":
-    app.run(debug=True, port=5000, use_reloader=False)
+    port = int(os.environ.get("PORT", 5000))
+    debug = "PORT" not in os.environ
+    app.run(host="0.0.0.0", port=port, debug=debug, use_reloader=False)

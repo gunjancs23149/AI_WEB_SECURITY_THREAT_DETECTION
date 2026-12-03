@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block page_title %}Live Traffic Dashboard{% endblock %}
+{% block title %}Live Web Traffic Stream{% endblock %}
+{% block subtitle %}Real-time Bi-LSTM + GRU neural inspection of incoming web requests &amp; payloads{% endblock %}
+
+{% block content %}
+<!-- Stats Cards -->
+<div class="stats-row" id="statsRow">
+  <div class="stat-card glass-card">
+    <div class="stat-label">Total Web Requests</div>
+    <div class="stat-value" id="statTotal">—</div>
+  </div>
+  <div class="stat-card glass-card">
+    <div class="stat-label">Threats Blocked</div>
+    <div class="stat-value stat-danger" id="statMalicious">—</div>
+  </div>
+  <div class="stat-card glass-card">
+    <div class="stat-label">Clean Requests</div>
+    <div class="stat-value stat-safe" id="statSafe">—</div>
+  </div>
+  <div class="stat-card glass-card">
+    <div class="stat-label">Threat Detection Rate</div>
+    <div class="stat-value stat-primary" id="statRate">—</div>
+  </div>
+</div>
+
+<!-- Two-column: Terminal + Chart -->
+<div class="dashboard-grid">
+  <div class="glass-card terminal-card">
+    <div class="card-head">
+      <h2>Live Traffic Stream</h2>
+      <div class="live-badge"><div class="pulse-dot"></div> Active Monitor</div>
+    </div>
+    <div class="terminal-window" id="terminalWindow"></div>
+  </div>
+  <div class="glass-card chart-card">
+    <div class="card-head">
+      <h2>Threat Category Distribution</h2>
+    </div>
+    <div class="chart-wrap"><canvas id="distributionChart"></canvas></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const termWin = document.getElementById('terminalWindow');
+
+  const MOCK_URLS = [
+    "http://shop.com/search?q=laptop&sort=price",
+    "http://example.com/login?id=' OR '1'='1",
+    "http://example.com/comment?msg=<script>alert('xss')<\/script>",
+    "http://paypa1-secure.com/verify?redirect=true",
+    "SYN flood detected: 12000 packets/sec to port 80",
+    "http://myblog.com/about",
+    "http://store.com/checkout?item=123",
+    "http://vulnerable.com/admin?cmd=whoami",
+    "<form action='http://target.com/transfer' method='POST'>...",
+    "http://safe-site.org/index.html",
+    "http://news.example.com/article?id=42",
+    "http://university.edu/results?roll=12345",
+    "http://evil-login.com/signin?token=abc",
+    "UDP flood: 50000 requests/sec from 192.168.1.0/24",
+    "http://bank-secure-login.xyz/verify?otp=9999"
+  ];
+
+  // Distribution chart
+  let distChart = null;
+  function updateDistChart(breakdown) {
+    const ctx = document.getElementById('distributionChart').getContext('2d');
+    const labels = Object.keys(breakdown);
+    const data = Object.values(breakdown);
+    const colors = {
+      Normal: '#10b981', SQLi: '#ef4444', XSS: '#f59e0b',
+      Phishing: '#8b5cf6', CSRF: '#06b6d4', DDoS: '#ec4899'
+    };
+    if (distChart) distChart.destroy();
+    
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    Chart.defaults.color = isLight ? '#475569' : '#94a3b8';
+    Chart.defaults.font.family = "'Inter', sans-serif";
+    distChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels,
+        datasets: [{
+          data,
+          backgroundColor: labels.map(l => colors[l] || '#64748b'),
+          borderWidth: 0, hoverOffset: 8
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '68%',
+        plugins: { legend: { position: 'bottom', labels: { padding: 14, boxWidth: 12 } } }
+      }
+    });
+  }
+
+  // Stats
+  async function refreshStats() {
+    try {
+      const res = await fetch('/api/stats');
+      const s = await res.json();
+      document.getElementById('statTotal').textContent = s.total;
+      document.getElementById('statMalicious').textContent = s.malicious;
+      document.getElementById('statSafe').textContent = s.safe;
+      document.getElementById('statRate').textContent = s.total ? ((s.malicious / s.total) * 100).toFixed(1) + '%' : '0%';
+      updateDistChart(s.breakdown);
+    } catch(e) {}
+  }
+  refreshStats();
+
+  // Simulate traffic
+  async function simulate() {
+    const url = MOCK_URLS[Math.floor(Math.random() * MOCK_URLS.length)];
+    const line = document.createElement('div');
+    line.className = 'term-line pending';
+    line.innerHTML = `<span class="term-time">[${new Date().toLocaleTimeString()}]</span> <span class="term-url">${escapeHtml(url)}</span> <span class="term-status">Analyzing…</span>`;
+    termWin.appendChild(line);
+    termWin.scrollTop = termWin.scrollHeight;
+
+    try {
+      const res = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: url })
+      });
+      const d = await res.json();
+      line.classList.remove('pending');
+      const st = line.querySelector('.term-status');
+      if (d.is_malicious) {
+        line.classList.add('danger-line');
+        st.textContent = `⚠ ${d.label} (${d.confidence}%)`;
+      } else {
+        line.classList.add('safe-line');
+        st.textContent = `✔ Clean`;
+      }
+      refreshStats();
+    } catch(e) {
+      line.querySelector('.term-status').textContent = 'Error';
+    }
+    if (termWin.children.length > 50) termWin.removeChild(termWin.firstChild);
+    setTimeout(simulate, 2800 + Math.random() * 2200);
+  }
+  setTimeout(simulate, 800);
+
+  function escapeHtml(t) {
+    const d = document.createElement('div');
+    d.textContent = t || '';
+    return d.innerHTML;
+  }
+</script>
+{% endblock %}
